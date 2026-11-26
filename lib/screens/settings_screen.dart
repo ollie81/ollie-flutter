@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/api_service.dart';
 import '../services/purchase_service.dart';
+import '../config/store_build.dart';
 import 'auth_screen.dart';
 import 'delete_account_screen.dart';
 import 'memories_screen.dart';
@@ -89,8 +90,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   String? get _planLabel {
     if (_productId == PurchaseService.lifetimeId) return 'Lifetime';
-    if (_productId == PurchaseService.yearlyId) return 'Yearly';
-    if (_productId == PurchaseService.monthlyId) return 'Monthly';
+    if (_productId == PurchaseService.yearlyId || _productId == 'ollie_premium_yearly_web') return 'Yearly';
+    if (_productId == PurchaseService.monthlyId || _productId == 'ollie_premium_monthly_web') return 'Monthly';
     return null;
   }
 
@@ -128,7 +129,39 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
+  // Plain text, no link: the Lemon Squeezy page can take payments,
+  // which the Play Store build may not link to.
+  void _showWebSubscriptionInfo() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: const Color(0xFF1A1035),
+        title: const Text('Manage subscription', style: TextStyle(color: Colors.white)),
+        content: Text(
+          "Your Premium was bought on the Ollie website, so it isn't in Google Play. "
+          'To change or cancel it, use the link in your Lemon Squeezy receipt email.',
+          style: TextStyle(color: Colors.white.withValues(alpha: 0.8), height: 1.4),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('OK', style: TextStyle(color: Color(0xFFFF8C6B))),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // Premium bought on the website (billing.py tags those plans
+  // "_web") isn't in Google Play, so Play's subscriptions page can't
+  // show or cancel it.
+  bool get _boughtOnWebsite => !playBillingEnabled || (_productId?.endsWith('_web') ?? false);
+
   Future<void> _openSubscriptionManagement() async {
+    if (_boughtOnWebsite) {
+      _showWebSubscriptionInfo();
+      return;
+    }
     final uri = Uri.parse('https://play.google.com/store/account/subscriptions');
     try {
       final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
@@ -610,7 +643,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
           Expanded(
             child: Text(title, style: const TextStyle(color: Colors.white, fontSize: 15)),
           ),
-          Text(value, style: TextStyle(color: Colors.white.withOpacity(0.5), fontSize: 14)),
+          // Flexible so a long value ("3 / 20 (premium — unlimited)")
+          // wraps instead of running off the edge of the screen.
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              style: TextStyle(color: Colors.white.withValues(alpha: 0.5), fontSize: 14),
+            ),
+          ),
         ],
       ),
     );

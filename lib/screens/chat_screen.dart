@@ -131,6 +131,10 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
   // trial stays under their own control instead of being spent
   // automatically on every reply.
   bool _isPremium = false;
+  // Set once /settings/usage has answered, so a slow or failed load
+  // never locks voice for someone who might be Premium (see
+  // _voiceLockedForFreeUser).
+  bool _premiumKnown = false;
 
   // ============================================================
   // AD-REWARD STATE
@@ -176,7 +180,12 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
         setState(() => _voiceTrialSecondsRemaining = remaining);
 
       final isPremium = usage['is_premium'];
-      if (mounted && isPremium is bool) setState(() => _isPremium = isPremium);
+      if (mounted && isPremium is bool) {
+        setState(() {
+          _isPremium = isPremium;
+          _premiumKnown = true;
+        });
+      }
     } catch (e) {
       // Streak badge / trial balance / premium status just stay at
       // their defaults if this fails -- never block the chat.
@@ -1290,7 +1299,21 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
   // VOICE — OUTPUT (speaker, hits the backend TTS endpoint)
   // ============================================================
 
+  // Voice is Premium-only: free users get text and ads (the server
+  // refuses free voice too, see database.py's FREE_VOICE_TRIAL_ENABLED).
+  // Once we know this user isn't Premium, say so straight away rather
+  // than letting them record, or wait for a reply the server will
+  // refuse anyway.
+  bool _voiceLockedForFreeUser() {
+    if (_premiumKnown && !_isPremium) {
+      _showVoicePremiumSheet();
+      return true;
+    }
+    return false;
+  }
+
   Future<void> _speakMessage(ChatMessage message) async {
+    if (_voiceLockedForFreeUser()) return;
     try {
       final result = await _api.sendVoiceMessage(message: message.text);
       if (result.voiceTrialSecondsRemaining != null && mounted) {
@@ -1376,6 +1399,7 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
 
   Future<void> _startRecording() async {
     if (_isListening || _isTranscribing) return;
+    if (_voiceLockedForFreeUser()) return;
 
     final ready = await _initRecorder();
     if (!ready) return;

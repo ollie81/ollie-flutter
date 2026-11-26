@@ -1272,11 +1272,13 @@ class ApiService {
     if (response.statusCode == 200) {
       return jsonDecode(response.body);
     } else {
+      // No 'is_premium' here: a failed request doesn't mean the user
+      // isn't Premium, and the chat locks voice for a known free user
+      // (chat_screen.dart's _voiceLockedForFreeUser).
       return {
         'messages_used_today': 0,
         'daily_limit': 20,
         'has_active_ad_bonus': false,
-        'is_premium': false,
         'current_streak': 0,
       };
     }

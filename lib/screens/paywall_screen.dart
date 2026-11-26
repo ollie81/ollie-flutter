@@ -63,6 +63,12 @@ class _PaywallScreenState extends State<PaywallScreen> {
   @override
   void initState() {
     super.initState();
+    // Play Billing off: nothing to load, the screen only points to the
+    // website (see _buildWebUpgrade).
+    if (!playBillingEnabled) {
+      _loading = false;
+      return;
+    }
     PurchaseService.instance.init();
     _uiSubscription = PurchaseService.instance.uiEvents.listen(_onPurchaseUiEvent);
     _load();
@@ -167,13 +173,64 @@ class _PaywallScreenState extends State<PaywallScreen> {
         title: const Text('Ollie Premium', style: TextStyle(color: Colors.white)),
         iconTheme: const IconThemeData(color: Colors.white),
       ),
-      body: _loading
+      body: !playBillingEnabled
+          ? _buildWebUpgrade()
+          : _loading
           ? const Center(child: CircularProgressIndicator(color: Color(0xFFFF8C6B)))
           : _iosNotYetSupported
               ? _buildMessage("premium on iOS is coming soon — for now, premium is available on Android")
               : !_storeAvailable
                   ? _buildMessage("purchases aren't available on this device right now")
                   : _buildTiers(),
+    );
+  }
+
+  // Premium is bought on the website while Play Billing is off, and
+  // the same account is Premium here too. In the Play Store build this
+  // is plain text with no link or button: Google Play's Payments
+  // policy lets an app that sells nothing in-app say where to
+  // upgrade, but not link to a payment page. The directly shared APK
+  // isn't on Google Play, so it can name the address.
+  Widget _buildWebUpgrade() {
+    return ListView(
+      padding: const EdgeInsets.all(24),
+      children: [
+        const SizedBox(height: 8),
+        const Icon(Icons.workspace_premium_outlined, color: Color(0xFFFF8C6B), size: 40),
+        const SizedBox(height: 12),
+        const Text(
+          voiceComingSoon
+              ? 'unlimited messages, no ads — voice coming soon'
+              : 'unlimited messages, real voice conversations, no ads',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(height: 24),
+        Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: const Color(0xFF1A1035),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Premium is available on our website',
+                style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                isPlayStoreBuild
+                    ? 'Go to our website to upgrade to Premium. Sign in there with the same Google or email account you use here, and Premium works in this app too.'
+                    : 'Go to ourollie.space to upgrade to Premium. Sign in there with the same Google or email account you use here, and Premium works in this app too.',
+                style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 14, height: 1.45),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 

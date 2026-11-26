@@ -10,6 +10,7 @@ import 'screens/home_screen.dart';
 import 'services/api_service.dart';
 import 'services/notification_service.dart';
 import 'services/purchase_service.dart';
+import 'config/store_build.dart';
 
 // Crash/error reporting. Empty until a real Sentry project exists --
 // paste the DSN here once you have one (a DSN is meant to be public,
@@ -67,7 +68,8 @@ Future<void> _initApp() async {
   // Start listening for purchase updates as early as possible, so a
   // purchase that resolves after the app was closed (or completes
   // outside the paywall screen) still gets activated on the backend.
-  PurchaseService.instance.init();
+  // Skipped while Play Billing is off (see config/store_build.dart).
+  if (playBillingEnabled) PurchaseService.instance.init();
 
   runApp(const OllieApp());
 }

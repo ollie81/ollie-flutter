@@ -7,3 +7,10 @@ const bool isPlayStoreBuild = bool.fromEnvironment('PLAY_STORE');
 // on the Play Store yet. There the mic shows "coming soon" and the
 // reply speakers are hidden; the directly shared APK keeps full voice.
 const bool voiceComingSoon = isPlayStoreBuild;
+
+// Google Play Billing isn't available to Ollie yet, so no build sells
+// anything in-app: Premium is bought on the website, and the app reads
+// the same account's Premium from the backend (see premium.py). The
+// Play purchase code stays (services/purchase_service.dart) -- set
+// this to true once a Play merchant account and its products exist.
+const bool playBillingEnabled = false;
